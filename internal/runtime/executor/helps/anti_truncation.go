@@ -139,6 +139,14 @@ func (b *antiTruncationBody) Close() error {
 	return b.PipeReader.Close()
 }
 
+// DoAntigravityAttempt retries an empty answer on the same route, with the
+// credentials and finalized payload chosen for this particular attempt.
+func (a *AntiTruncation) DoAntigravityAttempt(client *http.Client, req *http.Request, payload []byte) (*http.Response, error) {
+	return a.Do(client, req, func([]byte) (*http.Request, error) {
+		return CloneAntigravityAttemptRequest(req.Context(), req, payload)
+	})
+}
+
 // Do preserves the initial HTTP status. Successful responses are decoded before
 // protocol translation. Empty replies can trigger bounded retries, while
 // explicit terminal refusals and real tool calls never trigger them.
