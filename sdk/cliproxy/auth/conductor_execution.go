@@ -363,7 +363,7 @@ func (m *Manager) normalizeSessionAffinityNeverTerminalError(err error, provider
 		return err
 	}
 	affinity, ok := m.Selector().(*SessionAffinitySelector)
-	if !ok || affinity == nil || !affinity.rebindOnNever {
+	if !ok || affinity == nil || !affinity.rebindNeverForModel(model) {
 		return err
 	}
 	if _, okBound := affinity.boundAuthForRequest(providers, model, opts); !okBound {
@@ -436,6 +436,9 @@ func (m *Manager) Execute(ctx context.Context, providers []string, req cliproxye
 	normalized := m.normalizeProviders(providers)
 	if len(normalized) == 0 {
 		return cliproxyexecutor.Response{}, &Error{Code: "provider_not_found", Message: "no provider supplied"}
+	}
+	if slices.Contains(normalized, "antigravity") {
+		m.EnsureLazyAntigravityCatalog(ctx, req.Model)
 	}
 	opts = m.withContinuationAuth(ctx, normalized, req, opts)
 	opts, pinnedThread, errThread := withClaudeThreadAuth(ctx, normalized, req, opts)
@@ -627,6 +630,9 @@ func (m *Manager) ExecuteCount(ctx context.Context, providers []string, req clip
 	if len(normalized) == 0 {
 		return cliproxyexecutor.Response{}, &Error{Code: "provider_not_found", Message: "no provider supplied"}
 	}
+	if slices.Contains(normalized, "antigravity") {
+		m.EnsureLazyAntigravityCatalog(ctx, req.Model)
+	}
 	opts = m.withContinuationAuth(ctx, normalized, req, opts)
 	if m.HomeEnabled() {
 		resp, errHome := m.executeHome(ctx, normalized, req, opts, true)
@@ -715,6 +721,9 @@ func (m *Manager) ExecuteStream(ctx context.Context, providers []string, req cli
 	normalized := m.normalizeProviders(providers)
 	if len(normalized) == 0 {
 		return nil, &Error{Code: "provider_not_found", Message: "no provider supplied"}
+	}
+	if slices.Contains(normalized, "antigravity") {
+		m.EnsureLazyAntigravityCatalog(ctx, req.Model)
 	}
 	opts = m.withContinuationAuth(ctx, normalized, req, opts)
 	opts, pinnedThread, errThread := withClaudeThreadAuth(ctx, normalized, req, opts)
