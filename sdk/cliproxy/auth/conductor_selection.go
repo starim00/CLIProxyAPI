@@ -172,11 +172,21 @@ func (e authSelectionEligibility) allows(auth *Auth, model string) bool {
 
 // DecisionsProvidersForModel resolves the public name against each credential's own routes.
 func (m *Manager) DecisionsProvidersForModel(model string) []string {
+	return m.decisionsProvidersForModel(model, cliproxyexecutor.Options{SourceFormat: translator.FormatOpenAIDecisions})
+}
+
+// APIKeyDecisionsProvidersForModel requires a key and base URL on the same
+// credential that publishes the requested model.
+func (m *Manager) APIKeyDecisionsProvidersForModel(model string) []string {
+	return m.decisionsProvidersForModel(model, cliproxyexecutor.Options{Alt: "decisions"})
+}
+
+func (m *Manager) decisionsProvidersForModel(model string, opts cliproxyexecutor.Options) []string {
 	if m == nil || strings.TrimSpace(model) == "" {
 		return nil
 	}
 	reg := registry.GetGlobalRegistry()
-	eligibility := authSelectionEligibilityForRequest(nil, cliproxyexecutor.Options{SourceFormat: translator.FormatOpenAIDecisions})
+	eligibility := authSelectionEligibilityForRequest(nil, opts)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var providers []string

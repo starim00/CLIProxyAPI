@@ -7,7 +7,6 @@ import (
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
@@ -48,10 +47,7 @@ func (h *OpenAIAPIHandler) Decisions(c *gin.Context) {
 	}
 	c.Header("Content-Type", "application/json")
 	requestedModel := strings.TrimSpace(model.String())
-	for _, provider := range util.GetProviderName(requestedModel) {
-		if h.AuthManager == nil {
-			break
-		}
+	for _, provider := range h.AuthManager.APIKeyDecisionsProvidersForModel(requestedModel) {
 		executor, _ := h.AuthManager.Executor(provider)
 		if capability, ok := executor.(interface{ SupportsDecisions() bool }); ok && capability.SupportsDecisions() {
 			h.executeNativeJSON(c, requestedModel, raw, "decisions")
