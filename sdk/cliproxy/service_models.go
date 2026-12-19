@@ -2,6 +2,7 @@ package cliproxy
 
 import (
 	"context"
+	"net/url"
 	"strings"
 	"time"
 
