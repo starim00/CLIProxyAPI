@@ -1001,6 +1001,9 @@ func (e *CodexWebsocketsExecutor) prepareCodexWebsocketStream(ctx context.Contex
 	if shouldPreserveFullCodexOpenAIInclude(ctx, auth, baseURL, opts.Headers) {
 		originalTranslated = helps.PreserveCodexOpenAIResponsesInclude(originalTranslated, originalPayload, from)
 		helps.PreserveCodexOpenAIResponsesIncludeDoc(doc, req.Payload, from)
+		if from == sdktranslator.FormatOpenAI && codexAuthUsesAPIKey(auth) && !codexUseSIWCForRequest(ctx, auth, opts.Headers) {
+			helps.PreserveChatCacheBreakpointsDoc(doc, req.Payload)
+		}
 	}
 	if shouldNormalizeCodexInputAudioToDataURL(ctx, auth, baseURL, opts.Headers) {
 		originalTranslated = helps.NormalizeCodexInputAudio(originalTranslated)
