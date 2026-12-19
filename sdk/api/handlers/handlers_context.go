@@ -26,6 +26,12 @@ type executionSessionContextKey struct{}
 
 type disallowFreeAuthContextKey struct{}
 
+type imageGenerationEligibilityContextKey struct{}
+
+type imageGenerationEligibilityContextValue struct {
+	globalDisabledAll bool
+}
+
 type nestedExecutionTrackerKey struct{}
 
 type nestedExecutionCandidateResultKey struct{}
@@ -298,6 +304,16 @@ func WithDisallowFreeAuth(ctx context.Context) context.Context {
 	return context.WithValue(ctx, disallowFreeAuthContextKey{}, true)
 }
 
+// WithImageGenerationEligibility returns a child context marking the request as an
+// image generation endpoint request and recording whether global disable-image-generation
+// is set to all (true).
+func WithImageGenerationEligibility(ctx context.Context, globalDisabledAll bool) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, imageGenerationEligibilityContextKey{}, imageGenerationEligibilityContextValue{globalDisabledAll: globalDisabledAll})
+}
+
 // headersFromContext extracts the original HTTP request headers from the gin context
 // embedded in the provided context. This allows session affinity selectors to read
 // client-provided session headers.
@@ -406,4 +422,15 @@ func disallowFreeAuthFromContext(ctx context.Context) bool {
 	}
 	raw, ok := ctx.Value(disallowFreeAuthContextKey{}).(bool)
 	return ok && raw
+}
+
+func imageGenerationEligibilityFromContext(ctx context.Context) (required bool, globalDisabledAll bool) {
+	if ctx == nil {
+		return false, false
+	}
+	val, ok := ctx.Value(imageGenerationEligibilityContextKey{}).(imageGenerationEligibilityContextValue)
+	if !ok {
+		return false, false
+	}
+	return true, val.globalDisabledAll
 }
