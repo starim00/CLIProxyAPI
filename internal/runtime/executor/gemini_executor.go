@@ -231,6 +231,9 @@ func (e *GeminiExecutor) Execute(ctx context.Context, auth *cliproxyauth.Auth, r
 
 	var anti *helps.AntiTruncation
 	if action != "countTokens" {
+		if err = helps.ApplyGeminiFlexDoc(doc, opts, baseModel, false); err != nil {
+			return resp, statusErr{code: http.StatusBadRequest, msg: err.Error()}
+		}
 		doc, anti, err = helps.PrepareAntiTruncationDoc(e.cfg, baseModel, doc, "", false, opts)
 		if err != nil {
 			return resp, err
@@ -436,6 +439,9 @@ func (e *GeminiExecutor) ExecuteStream(ctx context.Context, auth *cliproxyauth.A
 
 	_ = doc.Delete("session_id")
 
+	if err = helps.ApplyGeminiFlexDoc(doc, opts, baseModel, false); err != nil {
+		return nil, statusErr{code: http.StatusBadRequest, msg: err.Error()}
+	}
 	doc, anti, err := helps.PrepareAntiTruncationDoc(e.cfg, baseModel, doc, "", true, opts)
 	if err != nil {
 		return nil, err
@@ -958,6 +964,9 @@ func (e *GeminiExecutor) executeInteractions(ctx context.Context, auth *cliproxy
 	fromProtocol := opts.SourceFormat.String()
 	sanitizeGeminiInteractionsUnsupportedInputIDsDoc(auth, doc)
 	helps.SanitizeGeminiInteractionsToolSchemasDoc(doc)
+	if err = helps.ApplyGeminiFlexDoc(doc, opts, targetName, true); err != nil {
+		return resp, statusErr{code: http.StatusBadRequest, msg: err.Error()}
+	}
 	continuation := helps.PrepareAntigravityInteractionsDoc(auth, req, opts, targetName, doc)
 
 	baseURL := resolveGeminiBaseURL(auth)
@@ -1051,6 +1060,9 @@ func (e *GeminiExecutor) executeInteractionsStream(ctx context.Context, auth *cl
 	fromProtocol := opts.SourceFormat.String()
 	sanitizeGeminiInteractionsUnsupportedInputIDsDoc(auth, doc)
 	helps.SanitizeGeminiInteractionsToolSchemasDoc(doc)
+	if err = helps.ApplyGeminiFlexDoc(doc, opts, targetName, true); err != nil {
+		return nil, statusErr{code: http.StatusBadRequest, msg: err.Error()}
+	}
 	continuation := helps.PrepareAntigravityInteractionsDoc(auth, req, opts, targetName, doc)
 	helps.SetBoolIfDifferentDoc(doc, "stream", true)
 	baseURL := resolveGeminiBaseURL(auth)

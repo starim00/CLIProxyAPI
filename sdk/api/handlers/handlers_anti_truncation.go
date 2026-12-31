@@ -37,6 +37,10 @@ func (h *BaseAPIHandler) antiTruncationAvailable(model string) bool {
 
 // WithAntiTruncationModels appends opt-in variants without mutating registry metadata.
 func (h *BaseAPIHandler) WithAntiTruncationModels(models []map[string]any) []map[string]any {
+	return appendModelVariants(models, helps.AntiTruncationModelPrefix, "", h.antiTruncationAvailable)
+}
+
+func appendModelVariants(models []map[string]any, prefix, suffix string, available func(string) bool) []map[string]any {
 	result := append([]map[string]any(nil), models...)
 	ids := make(map[string]bool, len(models))
 	modelID := func(m map[string]any) string {
@@ -51,30 +55,27 @@ func (h *BaseAPIHandler) WithAntiTruncationModels(models []map[string]any) []map
 	}
 	for _, m := range models {
 		id := modelID(m)
-		{
-			prefix := helps.AntiTruncationModelPrefix
-			variantID := prefix + id
-			if ids[variantID] || !h.antiTruncationAvailable(id) {
-				continue
-			}
-			variant := maps.Clone(m)
-			if _, ok := variant["id"]; ok {
-				variant["id"] = variantID
-			}
-			if name, ok := variant["name"].(string); ok {
-				variant["name"] = variantID
-				if strings.HasPrefix(name, "models/") {
-					variant["name"] = "models/" + variantID
-				}
-			}
-			for _, key := range []string{"displayName", "display_name"} {
-				if display, ok := variant[key].(string); ok {
-					variant[key] = prefix + display
-				}
-			}
-			result = append(result, variant)
-			ids[variantID] = true
+		variantID := prefix + id + suffix
+		if ids[variantID] || !available(id) {
+			continue
 		}
+		variant := maps.Clone(m)
+		if _, ok := variant["id"]; ok {
+			variant["id"] = variantID
+		}
+		if name, ok := variant["name"].(string); ok {
+			variant["name"] = variantID
+			if strings.HasPrefix(name, "models/") {
+				variant["name"] = "models/" + variantID
+			}
+		}
+		for _, key := range []string{"displayName", "display_name"} {
+			if display, ok := variant[key].(string); ok {
+				variant[key] = prefix + display + suffix
+			}
+		}
+		result = append(result, variant)
+		ids[variantID] = true
 	}
 	return result
 }

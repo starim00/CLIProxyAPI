@@ -505,15 +505,18 @@ func (h *BaseAPIHandler) executeStreamWithAuthManager(ctx context.Context, handl
 }
 
 func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context, entryProtocol, exitProtocol, modelName string, rawJSON []byte, alt string, allowImageModel bool, execOptions modelExecutionOptions) (<-chan []byte, http.Header, <-chan *interfaces.ErrorMessage) {
-	modelName, rawJSON, antiSelected, antiErr := h.resolveAntiTruncationModel(modelName, rawJSON, entryProtocol, allowImageModel)
-	antiFailure := func(err *interfaces.ErrorMessage) (<-chan []byte, http.Header, <-chan *interfaces.ErrorMessage) {
+	modelName, rawJSON, variant, variantErr := h.resolveModelVariant(modelName, rawJSON, entryProtocol, allowImageModel)
+	routeFailure := func(err *interfaces.ErrorMessage) (<-chan []byte, http.Header, <-chan *interfaces.ErrorMessage) {
 		errs := make(chan *interfaces.ErrorMessage, 1)
 		errs <- err
 		close(errs)
 		return nil, nil, errs
 	}
-	if antiErr != nil {
-		return antiFailure(antiErr)
+	if variantErr != nil {
+		return routeFailure(variantErr)
+	}
+	if variant == geminiFlexModel && (alt == "embeddings" || alt == "decisions" || execOptions.AuthSelectionModel != "") {
+		return routeFailure(flexUnavailable())
 	}
 	originalRequestedModel := modelName
 	// Speech-only models are reachable solely through the speech entry protocol.
@@ -528,39 +531,32 @@ func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context
 	}
 	responseProtocol := modelExecutionResponseProtocol(entryProtocol, exitProtocol)
 	if errMsg := validateForcedProviderRoute(entryProtocol, execOptions, routeDecision); errMsg != nil {
-		errChan := make(chan *interfaces.ErrorMessage, 1)
-		errChan <- errMsg
-		close(errChan)
-		return nil, nil, errChan
+		return routeFailure(errMsg)
 	}
 	if routeDecision.ExecutorPluginID != "" {
-		if antiSelected {
-			return antiFailure(antiTruncationRequestError())
+		if variant == geminiFlexModel {
+			return routeFailure(flexUnavailable())
+		}
+		if variant == antiTruncationModel {
+			return routeFailure(antiTruncationRequestError())
 		}
 		return h.streamWithPluginExecutor(ctx, entryProtocol, responseProtocol, modelName, originalRequestedModel, rawJSON, alt, routeDecision.ExecutorPluginID, execOptions)
 	}
 	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, allowImageModel, routeDecision, execOptions, ctx)
 	if errMsg != nil {
-		errChan := make(chan *interfaces.ErrorMessage, 1)
-		errChan <- errMsg
-		close(errChan)
-		return nil, nil, errChan
+		return routeFailure(errMsg)
 	}
 	providers = adjustExecutionProvidersForEntryProtocol(entryProtocol, providers)
 	explicitProvider := strings.TrimSpace(execOptions.ForcedProvider) != "" || strings.TrimSpace(routeDecision.Provider) != ""
 	providers, errMsg = filterExecutionProvidersForOpenAIImage(entryProtocol, normalizedModel, originalRequestedModel, providers, explicitProvider)
 	if errMsg != nil {
-		errChan := make(chan *interfaces.ErrorMessage, 1)
-		errChan <- errMsg
-		close(errChan)
-		return nil, nil, errChan
+		return routeFailure(errMsg)
 	}
-	providers, antiErr = antiTruncationProviders(providers, antiSelected)
-	if antiErr != nil {
-		return antiFailure(antiErr)
+	providers, variantErr = variant.providers(normalizedModel, providers)
+	if variantErr != nil {
+		return routeFailure(variantErr)
 	}
 	reqMeta := requestExecutionMetadata(ctx)
-	reqMeta[coreexecutor.AntiTruncationMetadataKey] = antiSelected
 	if execOptions.Path != "" {
 		reqMeta[coreexecutor.RequestPathMetadataKey] = execOptions.Path
 	}
@@ -569,7 +565,7 @@ func (h *BaseAPIHandler) executeStreamWithAuthManagerFormats(ctx context.Context
 	addAuthSelectionModelMetadata(reqMeta, execOptions.AuthSelectionModel)
 	addModelExecutionSourceMetadata(reqMeta, execOptions.InternalSource)
 	setReasoningEffortMetadata(reqMeta, entryProtocol, normalizedModel, rawJSON)
-	setServiceTierMetadata(reqMeta, rawJSON)
+	variant.setMetadata(reqMeta, rawJSON)
 	setGenerateMetadata(reqMeta, rawJSON)
 	payload := rawJSON
 	if len(payload) == 0 {

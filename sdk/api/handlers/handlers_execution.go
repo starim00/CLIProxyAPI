@@ -54,9 +54,12 @@ func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entr
 	if (alt == "embeddings" || alt == "decisions") && (strings.HasPrefix(modelName, helps.AntiTruncationModelPrefix) || strings.HasPrefix(modelName, "抗截断-v2/")) {
 		return nil, nil, antiTruncationRequestError()
 	}
-	modelName, rawJSON, antiSelected, antiErr := h.resolveAntiTruncationModel(modelName, rawJSON, entryProtocol, allowImageModel)
-	if antiErr != nil {
-		return nil, nil, antiErr
+	modelName, rawJSON, variant, variantErr := h.resolveModelVariant(modelName, rawJSON, entryProtocol, allowImageModel)
+	if variantErr != nil {
+		return nil, nil, variantErr
+	}
+	if variant == geminiFlexModel && (alt == "embeddings" || alt == "decisions" || execOptions.AuthSelectionModel != "") {
+		return nil, nil, flexUnavailable()
 	}
 	originalRequestedModel := modelName
 	// Speech-only models are reachable solely through the speech entry protocol.
@@ -77,7 +80,10 @@ func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entr
 		if alt == "embeddings" {
 			return nil, nil, &interfaces.ErrorMessage{StatusCode: 400, Error: fmt.Errorf("embeddings require a Gemini or Vertex credential")}
 		}
-		if antiSelected {
+		if variant == geminiFlexModel {
+			return nil, nil, flexUnavailable()
+		}
+		if variant == antiTruncationModel {
 			return nil, nil, antiTruncationRequestError()
 		}
 		return h.executeWithPluginExecutor(ctx, entryProtocol, responseProtocol, modelName, originalRequestedModel, rawJSON, alt, routeDecision.ExecutorPluginID, execOptions)
@@ -129,12 +135,11 @@ func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entr
 		}
 		providers = filtered
 	}
-	providers, antiErr = antiTruncationProviders(providers, antiSelected)
-	if antiErr != nil {
-		return nil, nil, antiErr
+	providers, variantErr = variant.providers(normalizedModel, providers)
+	if variantErr != nil {
+		return nil, nil, variantErr
 	}
 	reqMeta := requestExecutionMetadata(ctx)
-	reqMeta[coreexecutor.AntiTruncationMetadataKey] = antiSelected
 	if execOptions.Path != "" {
 		reqMeta[coreexecutor.RequestPathMetadataKey] = execOptions.Path
 	}
@@ -143,7 +148,7 @@ func (h *BaseAPIHandler) executeWithAuthManagerFormats(ctx context.Context, entr
 	addAuthSelectionModelMetadata(reqMeta, execOptions.AuthSelectionModel)
 	addModelExecutionSourceMetadata(reqMeta, execOptions.InternalSource)
 	setReasoningEffortMetadata(reqMeta, entryProtocol, normalizedModel, rawJSON)
-	setServiceTierMetadata(reqMeta, rawJSON)
+	variant.setMetadata(reqMeta, rawJSON)
 	setGenerateMetadata(reqMeta, rawJSON)
 	payload := rawJSON
 	if len(payload) == 0 {
@@ -219,9 +224,9 @@ func (h *BaseAPIHandler) ExecuteCountWithAuthManager(ctx context.Context, handle
 }
 
 func (h *BaseAPIHandler) executeCountWithAuthManager(ctx context.Context, handlerType, modelName string, rawJSON []byte, alt string, execOptions modelExecutionOptions) ([]byte, http.Header, *interfaces.ErrorMessage) {
-	modelName, rawJSON, _, antiErr := h.resolveAntiTruncationModel(modelName, rawJSON, handlerType, false)
-	if antiErr != nil {
-		return nil, nil, antiErr
+	modelName, rawJSON, variant, variantErr := h.resolveModelVariant(modelName, rawJSON, handlerType, false)
+	if variantErr != nil {
+		return nil, nil, variantErr
 	}
 	originalRequestedModel := modelName
 	var routeDecision modelRouteDecision
@@ -229,6 +234,9 @@ func (h *BaseAPIHandler) executeCountWithAuthManager(ctx context.Context, handle
 		routeDecision = h.applyModelRouter(ctx, handlerType, modelName, rawJSON, false, alt, execOptions)
 	}
 	if routeDecision.ExecutorPluginID != "" {
+		if variant == geminiFlexModel {
+			return nil, nil, flexUnavailable()
+		}
 		return h.countWithPluginExecutor(ctx, handlerType, modelName, originalRequestedModel, rawJSON, alt, routeDecision.ExecutorPluginID, execOptions)
 	}
 	providers, normalizedModel, errMsg := h.providersForExecution(modelName, originalRequestedModel, false, routeDecision, execOptions, ctx)
@@ -236,6 +244,12 @@ func (h *BaseAPIHandler) executeCountWithAuthManager(ctx context.Context, handle
 		return nil, nil, errMsg
 	}
 	providers = adjustExecutionProvidersForEntryProtocol(handlerType, providers)
+	if variant == geminiFlexModel {
+		providers, errMsg = variant.providers(normalizedModel, providers)
+		if errMsg != nil {
+			return nil, nil, errMsg
+		}
+	}
 	reqMeta := requestExecutionMetadata(ctx)
 	if execOptions.Path != "" {
 		reqMeta[coreexecutor.RequestPathMetadataKey] = execOptions.Path

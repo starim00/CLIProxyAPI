@@ -5,11 +5,11 @@ export GOMAXPROCS="${GOMAXPROCS:-2}"
 scope="${1:-core}"
 case "$scope" in
   core)
-    go test -p 2 -run '^Test(AntiTruncationArbitraryCredentialPrefixes|AntiTruncationOrdinaryRequestUnchanged|AntiTruncationExecutors|EmbeddingsCredentialPrefixes|NativeOpenAIEmbeddingsRouting|VertexNativeTTSAudioRoundTrip|PrefixedDecisionsRouting|ChatCacheBoundary|ConfigV8PersistsIndependentKeyNames)$' \
-      ./internal/runtime/executor ./internal/api/handlers/management
+    go test -p 2 -run '^Test(GeminiFlexRoutes|GeminiFlexCatalog|AntiTruncationArbitraryCredentialPrefixes|AntiTruncationOrdinaryRequestUnchanged|AntiTruncationExecutors|EmbeddingsCredentialPrefixes|NativeOpenAIEmbeddingsRouting|VertexNativeTTSAudioRoundTrip|PrefixedDecisionsRouting|ChatCacheBoundary|ConfigV8PersistsIndependentKeyNames)$' \
+      ./sdk/api/handlers ./internal/runtime/executor ./internal/api/handlers/management
     ;;
   custom)
-    go test -p 2 -run 'AntiTruncation|Embedding|TTS|PrefixedDecisionsRouting|ChatCacheBoundary' \
+    go test -p 2 -run 'GeminiFlex|AntiTruncation|Embedding|TTS|PrefixedDecisionsRouting|ChatCacheBoundary' \
       ./internal/config ./internal/runtime/executor/... \
       ./sdk/api/handlers ./sdk/cliproxy
     ;;
