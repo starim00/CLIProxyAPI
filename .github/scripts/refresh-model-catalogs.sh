@@ -17,6 +17,5 @@ if git show FETCH_HEAD:codex_client_models.json > "$codex_candidate" &&
 	printf 'Refreshed validated Codex client model catalog.\n'
 else
 	printf '::warning::Remote Codex client model catalog is missing or invalid; using embedded fallback.\n'
+	go run ./cmd/validate_codex_models --file "$codex_catalog"
 fi
-
-go run ./cmd/validate_codex_models --file "$codex_catalog"

@@ -11,7 +11,7 @@ COPY . .
 # Explicit validation target; never a dependency of the production image.
 # Build --target validation --build-arg TEST_SCOPE=config once for config changes.
 FROM source AS validation
-ARG TEST_SCOPE=custom
+ARG TEST_SCOPE=core
 RUN --network=default --mount=type=cache,target=/root/.cache/go-build \
     sh scripts/verify-release.sh "$TEST_SCOPE"
 

@@ -7,11 +7,12 @@ Dockerfiles that run the entire test suite inside every image build.
 
 | Change | Verification before promotion |
 | --- | --- |
+| Routine backend update | `sh scripts/verify-release.sh` (default `core`), or choose one applicable scope below. |
 | Management UI only | Frontend `bun run verify:release`, changed-feature behavior tests, one browser flow. No Go build or container restart. |
-| Key/configuration fields | `scripts/verify-release.sh config`, plus the changed UI flow when applicable. |
-| Anti-truncation, embeddings, TTS | `scripts/verify-release.sh custom`, plus tests for any modified executor outside that selection. |
-| Credential selection / cooldown | `scripts/verify-release.sh auth`. |
-| Broad executor / protocol changes | `scripts/verify-release.sh executor`. |
+| Key names / configuration fields | `sh scripts/verify-release.sh config`, plus the changed UI flow when applicable. |
+| Anti-truncation, embeddings, TTS, prefixed decisions routing, chat cache boundaries | `sh scripts/verify-release.sh custom`, plus tests for any modified executor outside that selection. |
+| Credential selection / cooldown | `sh scripts/verify-release.sh auth`. |
+| Broad executor / protocol changes | `sh scripts/verify-release.sh executor`. |
 | Broad upstream merge / cross-cutting changes | Full suite once in Linux CI or the NAS `validation` target. |
 | Tests / documentation / release scripts only | Run affected tests or syntax/dry-run checks. Do not restart production. |
 
